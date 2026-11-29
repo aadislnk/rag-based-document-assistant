@@ -3,7 +3,12 @@ name = "askmydocs-ai-worker"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "langchain-core",
     "langchain-text-splitters>=0.3,<2",
     "pymupdf>=1.25,<2",
     "sentence-transformers>=3.4,<6",
+    "fastapi",
+    "uvicorn[standard]",
+    "python-multipart",
+    "python-dotenv>=1.2.4",
 ]
