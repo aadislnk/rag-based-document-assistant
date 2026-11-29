@@ -2,6 +2,8 @@
 package com.askmydocs.exceptions;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,6 +12,8 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -17,6 +21,9 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     private ResponseEntity<ApiErrorResponse> buildErrorResponse(
             HttpStatus status,
@@ -129,11 +136,51 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(RestClientResponseException.class)
+    public ResponseEntity<ApiErrorResponse> handleAiServiceResponseError(
+            RestClientResponseException exception,
+            HttpServletRequest request) {
+
+        log.warn("AI service returned HTTP {} for {} {}",
+                exception.getStatusCode(), request.getMethod(), request.getRequestURI());
+
+        return buildErrorResponse(
+                HttpStatus.BAD_GATEWAY,
+                "The AI service rejected the request (HTTP "
+                        + exception.getStatusCode().value() + ")",
+                request.getRequestURI(),
+                null
+        );
+    }
+
+    @ExceptionHandler(RestClientException.class)
+    public ResponseEntity<ApiErrorResponse> handleAiServiceClientError(
+            RestClientException exception,
+            HttpServletRequest request) {
+
+        log.error(
+                "AI service call failed for {} {}",
+                request.getMethod(), request.getRequestURI(), exception
+        );
+
+        return buildErrorResponse(
+                HttpStatus.BAD_GATEWAY,
+                "The AI service request failed",
+                request.getRequestURI(),
+                null
+        );
+    }
+
     // Unexpected errors
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpectedException(
             Exception exception,
             HttpServletRequest request) {
+
+        log.error(
+                "Unhandled request failure for {} {}",
+                request.getMethod(), request.getRequestURI(), exception
+        );
 
         return buildErrorResponse(
                 HttpStatus.INTERNAL_SERVER_ERROR,
