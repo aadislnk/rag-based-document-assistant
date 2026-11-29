@@ -47,7 +47,7 @@ public class DocumentService {
             document.setChunkCount(0);
             document.setStatus(DocumentStatus.PENDING);
 
-            Document savedDocument = documentRepository.save(document);
+            Document savedDocument = documentRepository.saveAndFlush(document);
 
             return DocumentResponse.from(savedDocument);
 
