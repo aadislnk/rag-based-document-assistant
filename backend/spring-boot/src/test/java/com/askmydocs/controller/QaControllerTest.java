@@ -18,6 +18,7 @@ import org.springframework.boot.security.autoconfigure.web.servlet.SecurityFilte
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.core.Authentication;
@@ -33,7 +34,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,6 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         SecurityFilterAutoConfiguration.class
 })
 @Import({SecurityConfig.class, JwtAuthenticationFilter.class})
+@TestPropertySource(properties =
+        "app.cors.allowed-origins=https://frontend.example.test,http://localhost:5173")
 class QaControllerTest {
 
     private static final String EMAIL = "user@example.com";
@@ -283,5 +288,18 @@ class QaControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verify(ragService, never()).answerQuestion(any(), any(), any());
+    }
+
+    @Test
+    void allowsConfiguredCrossOriginPreflight() throws Exception {
+        mockMvc.perform(options("/api/qa/ask")
+                        .header("Origin", "https://frontend.example.test")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        "https://frontend.example.test"
+                ));
     }
 }

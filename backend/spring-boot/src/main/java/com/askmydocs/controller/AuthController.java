@@ -1,5 +1,5 @@
 
-package com.askmydocs.controller.auth;
+package com.askmydocs.controller;
 
 import com.askmydocs.dto.auth.AuthResponse;
 import com.askmydocs.dto.auth.LoginRequest;
