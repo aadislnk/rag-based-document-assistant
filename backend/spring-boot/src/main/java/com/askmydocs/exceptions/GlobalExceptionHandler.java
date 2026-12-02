@@ -94,6 +94,19 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(ConversationNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handleConversationNotFound(
+            ConversationNotFoundException exception,
+            HttpServletRequest request) {
+
+        return buildErrorResponse(
+                HttpStatus.NOT_FOUND,
+                exception.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+    }
+
     // Invalid login credentials
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidCredentials(
@@ -166,6 +179,34 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(
                 HttpStatus.BAD_GATEWAY,
                 "The AI service request failed",
+                request.getRequestURI(),
+                null
+        );
+    }
+
+    @ExceptionHandler(LlmException.class)
+    public ResponseEntity<ApiErrorResponse> handleLlmException(
+            LlmException exception,
+            HttpServletRequest request) {
+
+        HttpStatus status = switch (exception.getFailure()) {
+            case NOT_CONFIGURED, RATE_LIMITED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case PROVIDER_FAILURE, EMPTY_RESPONSE, INVALID_RESPONSE ->
+                    HttpStatus.BAD_GATEWAY;
+        };
+
+        log.error(
+                "LLM request failed ({}) for {} {}",
+                exception.getFailure(),
+                request.getMethod(),
+                request.getRequestURI(),
+                exception
+        );
+
+        return buildErrorResponse(
+                status,
+                exception.getMessage(),
                 request.getRequestURI(),
                 null
         );

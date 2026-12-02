@@ -33,62 +33,71 @@ function RegisterPage() {
   };
 
   return (
-    <main>
-      <h1>Create your account</h1>
-      <p>Get started with AskMyDocs.</p>
+    <div className="auth-shell">
+      <main className="auth-main">
+        <div className="auth-content">
+          <Link className="wordmark auth-wordmark" to="/login" aria-label="AskMyDocs">
+            <span className="brand-mark" aria-hidden="true"><i /><i /></span>
+            <span>AskMyDocs</span>
+          </Link>
+          <section className="auth-card" aria-labelledby="register-heading">
+            <h1 id="register-heading">Create your account</h1>
 
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="fullName">Full name</label>
-          <input
-            id="fullName"
-            type="text"
-            value={fullName}
-            onChange={(event) => setFullName(event.target.value)}
-            placeholder="Your full name"
-            maxLength={120}
-            required
-          />
+            <form className="auth-form" onSubmit={handleSubmit}>
+              <div className="auth-field">
+                <label htmlFor="fullName">Full name</label>
+                <input
+                  id="fullName"
+                  type="text"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Your full name"
+                  maxLength={120}
+                  required
+                />
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="email">Email</label>
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@example.com"
+                  maxLength={255}
+                  required
+                />
+              </div>
+
+              <div className="auth-field">
+                <label htmlFor="password">Password</label>
+                <input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="At least 8 characters"
+                  minLength={8}
+                  maxLength={72}
+                  required
+                />
+              </div>
+
+              {error && <p className="auth-error" role="alert">{error}</p>}
+
+              <button className="button button-primary auth-submit" type="submit" disabled={submitting}>
+                {submitting ? "Creating account..." : "Create account"}
+              </button>
+            </form>
+
+            <p className="auth-switch">
+              Already have an account? <Link to="/login">Log in</Link>
+            </p>
+          </section>
         </div>
-
-        <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@example.com"
-            maxLength={255}
-            required
-          />
-        </div>
-
-        <div>
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="At least 8 characters"
-            minLength={8}
-            maxLength={72}
-            required
-          />
-        </div>
-
-        {error && <p role="alert">{error}</p>}
-
-        <button type="submit" disabled={submitting}>
-          {submitting ? "Creating account..." : "Create account"}
-        </button>
-      </form>
-
-      <p>
-        Already have an account? <Link to="/login">Log in</Link>
-      </p>
-    </main>
+      </main>
+    </div>
   );
 }
 

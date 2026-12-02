@@ -148,6 +148,20 @@ public class DocumentService {
         return DocumentResponse.from(document);
     }
 
+    @Transactional(readOnly = true)
+    public DocumentContent getDocumentContent(
+            UUID documentId,
+            Authentication authentication
+    ) {
+        User owner = getAuthenticatedUser(authentication);
+        Document document = findOwnedDocument(documentId, owner.getId());
+
+        return new DocumentContent(
+                document.getOriginalFilename(),
+                fileStorageService.read(document.getStorageFilename())
+        );
+    }
+
     @Transactional
     public void deleteDocument(
             UUID documentId,

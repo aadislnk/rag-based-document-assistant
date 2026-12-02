@@ -4,7 +4,7 @@ const API_BASE_URL =
 
 const TOKEN_KEY = "askmydocs_access_token";
 
-async function request(endpoint, options = {}) {
+async function request(endpoint, options = {}, responseType = "json") {
   const token = localStorage.getItem(TOKEN_KEY);
 
   const headers = {
@@ -25,8 +25,11 @@ async function request(endpoint, options = {}) {
     headers,
   });
 
-  const data =
-    response.status === 204 ? null : await response.json().catch(() => null);
+  const data = response.status === 204
+    ? null
+    : response.ok && responseType === "blob"
+      ? await response.blob()
+      : await response.json().catch(() => null);
 
   if (!response.ok) {
     const error = new Error(
@@ -52,6 +55,17 @@ const http = {
       method: "POST",
       body: body instanceof FormData ? body : JSON.stringify(body),
     });
+  },
+
+  getBlob(endpoint) {
+    return request(
+      endpoint,
+      {
+        method: "GET",
+        headers: { Accept: "application/pdf" },
+      },
+      "blob"
+    );
   },
 
   delete(endpoint) {

@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BrowserRouter,
-  Link,
   Navigate,
   Route,
   Routes,
-  useNavigate,
 } from "react-router-dom";
 
 import documentsApi from "./api/documentsApi";
+import ConfirmDialog from "./components/ConfirmDialog";
+import WorkspaceShell from "./components/WorkspaceShell";
 import { useAuth } from "./features/auth/AuthContext";
 import ProtectedRoute from "./features/auth/ProtectedRoute";
 import LoginPage from "./pages/LoginPage";
+import QaPage from "./pages/QaPage";
 import RegisterPage from "./pages/RegisterPage";
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
@@ -38,14 +39,13 @@ function formatDate(value) {
 }
 
 function DocumentsPage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const inputRef = useRef(null);
   const [documents, setDocuments] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [documentToDelete, setDocumentToDelete] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -103,7 +103,6 @@ function DocumentsPage() {
 
   const handleDelete = async (document) => {
     if (deletingId) return;
-    if (!window.confirm(`Delete “${document.originalFilename}”? This cannot be undone.`)) return;
     setDeletingId(document.id);
     setError("");
     setNotice("");
@@ -111,44 +110,32 @@ function DocumentsPage() {
       await documentsApi.delete(document.id);
       setDocuments((current) => current.filter((item) => item.id !== document.id));
       setNotice("Document deleted.");
+      setDocumentToDelete(null);
     } catch (err) {
       setError(err.message || "Could not delete this document. Please try again.");
+      setDocumentToDelete(null);
     } finally {
       setDeletingId(null);
     }
   };
 
-  const handleLogout = () => {
-    logout();
-    navigate("/login", { replace: true });
-  };
-
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <Link className="wordmark" to="/documents">AskMyDocs<span>.</span></Link>
-        <div className="account-actions">
-          <span className="account-name">{user?.fullName}</span>
-          <button className="button button-quiet" onClick={handleLogout}>Log out</button>
-        </div>
-      </header>
-
+    <WorkspaceShell>
       <main className="documents-main">
         <div className="page-heading">
           <div>
-            <p className="eyebrow">Your library</p>
             <h1>My Documents</h1>
-            <p className="page-description">Keep the documents you want to work with in one place.</p>
           </div>
           <span className="document-count">{documents.length} {documents.length === 1 ? "document" : "documents"}</span>
         </div>
 
+        {error && <div className="feedback feedback-error" role="alert">{error}</div>}
+        {notice && <div className="feedback feedback-success" role="status">{notice}</div>}
         <section className="upload-section" aria-labelledby="upload-heading">
-          <div className="section-heading">
-            <div><p className="eyebrow">Add to your library</p><h2 id="upload-heading">Upload a PDF</h2></div>
-            <span className="size-note">PDF · Up to 20 MB</span>
+          <div className="upload-section-heading">
+            <h2 id="upload-heading">Upload a PDF</h2>
           </div>
-          <form onSubmit={handleUpload}>
+          <form className="upload-form" onSubmit={handleUpload}>
             <div
               className={`drop-area${dragging ? " is-dragging" : ""}`}
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
@@ -163,30 +150,38 @@ function DocumentsPage() {
                 accept=".pdf,application/pdf"
                 onChange={(event) => chooseFile(event.target.files?.[0])}
                 disabled={uploading}
+                tabIndex={-1}
+                aria-hidden="true"
               />
               {selectedFile ? (
                 <div className="selected-file">
-                  <div><strong>{selectedFile.name}</strong><span>{formatFileSize(selectedFile.size)}</span></div>
-                  <button type="button" className="text-button" onClick={() => { setSelectedFile(null); if (inputRef.current) inputRef.current.value = ""; }} disabled={uploading}>Remove</button>
+                  <div className="selected-file-info"><strong title={selectedFile.name}>{selectedFile.name}</strong><span>{formatFileSize(selectedFile.size)}</span></div>
+                  <div className="selected-file-actions">
+                    <button type="button" className="text-button" onClick={() => { setSelectedFile(null); if (inputRef.current) inputRef.current.value = ""; }} disabled={uploading}>Remove</button>
+                    <button className="button button-primary" type="submit" disabled={uploading}>{uploading ? "Uploading…" : "Upload PDF"}</button>
+                  </div>
                 </div>
               ) : (
                 <div className="drop-prompt">
-                  <p>Drop a PDF here, or <label htmlFor="document-file" className="text-button">browse files</label></p>
-                  <span>Your file stays in your private library.</span>
+                  <div className="upload-copy">
+                    <p>Drop a PDF here</p>
+                  </div>
+                  <div className="upload-prompt-actions">
+                    <button className="button button-primary" type="button" onClick={() => inputRef.current?.click()} aria-controls="document-file">Choose PDF</button>
+                    <span className="size-note">PDF · Up to 20 MB</span>
+                  </div>
                 </div>
               )}
             </div>
-            {selectedFile && <div className="upload-actions"><span className="selection-hint">Ready to add to your library</span><button className="button button-primary" type="submit" disabled={uploading}>{uploading ? "Uploading…" : "Upload PDF"}</button></div>}
           </form>
         </section>
-
-        {error && <div className="feedback feedback-error" role="alert">{error}</div>}
-        {notice && <div className="feedback feedback-success" role="status">{notice}</div>}
-
         <section className="library-section" aria-labelledby="library-heading">
-          <div className="section-heading library-heading"><div><p className="eyebrow">Available to you</p><h2 id="library-heading">Your library</h2></div><button className="text-button" onClick={loadDocuments} disabled={loading}>Refresh</button></div>
+          <div className="section-heading library-heading">
+            <h2 id="library-heading">Documents</h2>
+            <button className="text-button" onClick={loadDocuments} disabled={loading}>Refresh</button>
+          </div>
           {loading ? <div className="list-state" role="status">Loading your documents…</div> : documents.length === 0 ? (
-            <div className="empty-state"><h3>Your library is quiet for now.</h3><p>Upload a PDF above to get started.</p></div>
+            <div className="empty-state"><p>Upload a PDF above to get started.</p></div>
           ) : (
             <div className="document-list">
               {documents.map((document) => {
@@ -195,15 +190,25 @@ function DocumentsPage() {
                   <div className="file-mark" aria-hidden="true">PDF</div>
                   <div className="document-info"><h3 title={document.originalFilename}>{document.originalFilename}</h3><div className="document-meta"><span>{formatFileSize(document.fileSize)}</span><span>{formatDate(document.createdAt)}</span></div>{status === "FAILED" && document.failureReason && <p className="failure-reason">{document.failureReason}</p>}</div>
                   <span className={`status status-${status.toLowerCase()}`}><span className="status-dot" />{STATUS_LABELS[status]}</span>
-                  <button className="button button-quiet delete-button" onClick={() => handleDelete(document)} disabled={Boolean(deletingId)} aria-label={`Delete ${document.originalFilename}`}>{deletingId === document.id ? "Deleting…" : "Delete"}</button>
+                  <button className="button button-quiet delete-button" onClick={() => setDocumentToDelete(document)} disabled={Boolean(deletingId)} aria-label={`Delete ${document.originalFilename}`}>Delete</button>
                 </article>;
               })}
             </div>
           )}
         </section>
-        <footer className="page-footer">Your documents are private to your account.</footer>
       </main>
-    </div>
+      <ConfirmDialog
+        open={Boolean(documentToDelete)}
+        title="Delete this document?"
+        message={documentToDelete
+          ? `“${documentToDelete.originalFilename}” will be removed from your library. This can’t be undone.`
+          : ""}
+        confirmLabel="Delete document"
+        busy={Boolean(deletingId)}
+        onCancel={() => setDocumentToDelete(null)}
+        onConfirm={() => documentToDelete && handleDelete(documentToDelete)}
+      />
+    </WorkspaceShell>
   );
 }
 
@@ -215,7 +220,10 @@ function AppRoutes() {
     <Route path="/" element={<Navigate to={isAuthenticated ? "/documents" : "/login"} replace />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/register" element={<RegisterPage />} />
-    <Route element={<ProtectedRoute />}><Route path="/documents" element={<DocumentsPage />} /></Route>
+    <Route element={<ProtectedRoute />}>
+      <Route path="/documents" element={<DocumentsPage />} />
+      <Route path="/qa" element={<QaPage />} />
+    </Route>
     <Route path="*" element={<Navigate to={isAuthenticated ? "/documents" : "/login"} replace />} />
   </Routes>;
 }

@@ -1,11 +1,13 @@
 package com.askmydocs.service.retrieval;
 
+import com.askmydocs.dto.aiservice.EmbedTextsResponse;
 import com.askmydocs.dto.retrieval.ChunkSearchResult;
 import com.askmydocs.entity.User;
 import com.askmydocs.enums.DocumentStatus;
 import com.askmydocs.repository.DocumentRepository;
 import com.askmydocs.repository.UserRepository;
 import com.askmydocs.repository.VectorSearchRepository;
+import com.askmydocs.service.aiservice.AiServiceClient;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -28,12 +30,39 @@ public class VectorSearchService {
     private final UserRepository userRepository;
     private final DocumentRepository documentRepository;
     private final VectorSearchRepository vectorSearchRepository;
+    private final AiServiceClient aiServiceClient;
 
     @Value("${app.retrieval.top-k:5}")
     private int topK;
 
     @Value("${app.retrieval.max-cosine-distance:0.30}")
     private double maxCosineDistance;
+
+    public List<ChunkSearchResult> searchByQuestion(
+            Authentication authentication,
+            String question,
+            List<UUID> selectedDocumentIds
+    ) {
+        getAuthenticatedUserId(authentication);
+
+        if (question == null || question.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Question cannot be empty."
+            );
+        }
+
+        EmbedTextsResponse response = aiServiceClient.embedTexts(
+                List.of(question)
+        );
+        List<Float> questionEmbedding = validateQuestionEmbedding(response);
+
+        return search(
+                authentication,
+                questionEmbedding,
+                selectedDocumentIds
+        );
+    }
 
     @Transactional(readOnly = true)
     public List<ChunkSearchResult> search(
@@ -62,6 +91,34 @@ public class VectorSearchService {
                 maxCosineDistance,
                 topK
         );
+    }
+
+    private static List<Float> validateQuestionEmbedding(
+            EmbedTextsResponse response
+    ) {
+        if (response == null ||
+                response.getCount() == null ||
+                response.getCount() != 1 ||
+                response.getDimensions() == null ||
+                response.getDimensions() != EMBEDDING_DIMENSIONS ||
+                response.getEmbeddings() == null ||
+                response.getEmbeddings().size() != 1) {
+            throw new IllegalStateException(
+                    "Python returned an invalid question embedding response."
+            );
+        }
+
+        List<Float> embedding = response.getEmbeddings().get(0);
+        if (embedding == null ||
+                embedding.size() != EMBEDDING_DIMENSIONS ||
+                embedding.stream().anyMatch(value ->
+                        value == null || !Float.isFinite(value))) {
+            throw new IllegalStateException(
+                    "Python returned an invalid question embedding."
+            );
+        }
+
+        return embedding;
     }
 
     private UUID getAuthenticatedUserId(Authentication authentication) {

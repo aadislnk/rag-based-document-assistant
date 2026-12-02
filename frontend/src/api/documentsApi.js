@@ -15,6 +15,12 @@ const documentsApi = {
     return http.get(`/api/documents/${encodeURIComponent(id)}`);
   },
 
+  getContent(id) {
+    return http.getBlob(
+      `/api/documents/${encodeURIComponent(id)}/content`
+    );
+  },
+
   delete(id) {
     return http.delete(`/api/documents/${encodeURIComponent(id)}`);
   },
